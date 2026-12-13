@@ -5,7 +5,7 @@ root=pathlib.Path(__file__).resolve().parent
 out=root/"dist"
 if out.exists(): shutil.rmtree(out)
 out.mkdir()
-for name in ("index.html","app.js","profiles.js","sw.js","manifest.json","icon.svg","cutout-worker.js"):
+for name in ("index.html","app.js","profiles.js","sw.js","manifest.json","icon.svg","cutout-worker.js","photocraft-alpha.js","photocraft-license.txt"):
     shutil.copy2(root/name,out/name)
 # Serve browser runtime on the app origin, avoiding cross-origin module/WASM imports.
 try:
