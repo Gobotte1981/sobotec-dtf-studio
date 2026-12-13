@@ -1,0 +1,55 @@
+{
+  "name": "prismaforge-dtf",
+  "version": "2.2.9",
+  "description": "PrismaForge DTF – by Sobotec",
+  "author": "Sobotec Allround",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "dist": "electron-builder --mac dmg"
+  },
+  "devDependencies": {
+    "electron": "39.2.7",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "de.sobotec.prismaforge.dtf",
+    "productName": "PrismaForge DTF",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.graphics-design",
+      "identity": null,
+      "artifactName": "PrismaForge-DTF-${version}-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "PrismaForge DTF",
+      "contents": [
+        {
+          "x": 130,
+          "y": 220
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    }
+  }
+}
