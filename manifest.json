@@ -1,1 +1,17 @@
-{"name":"Sobotec DTF Studio","short_name":"DTF Studio","start_url":"./","scope":"./","display":"standalone","background_color":"#101722","theme_color":"#101722","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
+{
+  "name": "PrismaForge DTF – by Sobotec",
+  "short_name": "PrismaForge",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101722",
+  "theme_color": "#101722",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
