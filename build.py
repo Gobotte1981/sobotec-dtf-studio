@@ -7,6 +7,20 @@ if out.exists(): shutil.rmtree(out)
 out.mkdir()
 for name in ("index.html","app.js","profiles.js","sw.js","manifest.json","icon.svg","cutout-worker.js"):
     shutil.copy2(root/name,out/name)
+# Serve browser runtime on the app origin, avoiding cross-origin module/WASM imports.
+try:
+    ki=out/"ki"
+    ki.mkdir()
+    for name in ("transformers.min.js","ort-wasm-simd-threaded.jsep.mjs","ort-wasm-simd-threaded.jsep.wasm"):
+        url="https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/"+name
+        with urllib.request.urlopen(url,timeout=45) as src, (ki/name).open("wb") as dst:
+            shutil.copyfileobj(src,dst)
+        if (ki/name).stat().st_size>25*1024*1024:
+            raise ValueError("Runtime asset exceeds Cloudflare limit")
+    print("Local KI runtime ready",flush=True)
+except Exception as e:
+    shutil.rmtree(out/"ki",ignore_errors=True)
+    print("WARNING: local KI runtime unavailable; CDN fallback enabled:",e,flush=True)
 print("Core DTF Studio ready",flush=True)
 version="0.24.6"
 if os.environ.get("ENABLE_PHOTOCRAFT","0")=="1":
