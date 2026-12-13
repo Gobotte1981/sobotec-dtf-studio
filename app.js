@@ -46,3 +46,6 @@ async function automaticCutout(){
 $('autoCut').onclick=automaticCutout;
 
 document.querySelectorAll('[data-color-mode]').forEach(el=>el.addEventListener('click',()=>{setColorMode(el.dataset.colorMode);if(art){mode='art';render();}}));setColorMode('rgb');
+
+function updatePreviewBackground(){const m=$('backgroundMode').value,custom=$('previewColor');custom.hidden=m!=='custom';$('stage').style.background=m==='transparent'?'':m==='white'?'#ffffff':m==='black'?'#000000':custom.value;}
+$('backgroundMode').addEventListener('change',updatePreviewBackground);$('previewColor').addEventListener('input',updatePreviewBackground);updatePreviewBackground();
