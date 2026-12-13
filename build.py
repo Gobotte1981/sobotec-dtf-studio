@@ -5,7 +5,7 @@ root=pathlib.Path(__file__).resolve().parent
 out=root/"dist"
 if out.exists(): shutil.rmtree(out)
 out.mkdir()
-for name in ("index.html","app.js","profiles.js","sw.js","manifest.json","icon.svg"):
+for name in ("index.html","app.js","profiles.js","sw.js","manifest.json","icon.svg","cutout-worker.js"):
     shutil.copy2(root/name,out/name)
 print("Core DTF Studio ready",flush=True)
 version="0.24.6"
