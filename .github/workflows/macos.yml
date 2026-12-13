@@ -1,0 +1,46 @@
+name: PrismaForge macOS DMG
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/macos.yml'
+permissions:
+  contents: write
+jobs:
+  dmg:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install build dependencies
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+      - name: Build unsigned disk images
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist -- --publish never
+      - name: Verify disk images
+        run: |
+          for f in desktop/release/*.dmg; do
+            test -s "$f"
+            hdiutil verify "$f"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrismaForge-DTF-macOS
+          path: desktop/release/*.dmg
+          if-no-files-found: error
+      - name: Publish downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="macos-2.2.9"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title "PrismaForge DTF 2.2.9 für macOS" --notes "Unsigned macOS desktop wrapper. Uses the deployed PrismaForge web app. Internet required."
+          fi
+          gh release upload "$tag" desktop/release/*.dmg --clobber
