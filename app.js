@@ -11,3 +11,33 @@ $('upload').onclick=()=>$('file').click();$('file').onchange=()=>load($('file').
 function blob(c){return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('PNG Export fehlgeschlagen')),'image/png'));}function crc(a){let c=0xffffffff;for(let b of a){c^=b;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}async function dpiPNG(c){let a=new Uint8Array(await (await blob(c)).arrayBuffer()),chunk=new Uint8Array(21),v=new DataView(chunk.buffer);v.setUint32(0,9);chunk.set([112,72,89,115],4);v.setUint32(8,Math.round(num('dpi')/0.0254));v.setUint32(12,Math.round(num('dpi')/0.0254));chunk[16]=1;v.setUint32(17,crc(chunk.slice(4,17)));let parts=[a.slice(0,33),chunk];for(let p=33;p<a.length;){let len=new DataView(a.buffer,a.byteOffset+p,4).getUint32(0)+12;if(String.fromCharCode(...a.slice(p+4,p+8))!=='pHYs')parts.push(a.slice(p,p+len));p+=len;}return new Blob(parts,{type:'image/png'});}
 async function pack(){if(!art)throw Error('Bitte Grafik laden');if(!window.JSZip)throw Error('ZIP-Bibliothek nicht verfügbar');let l=layout();if(!l.n)throw Error('Kein Motiv passt auf die Folie');let z=new JSZip();z.file('Farbe.png',await dpiPNG(l.c));z.file('Weissmaske.png',await dpiPNG(mask(l.c)));let profile=$('icc').files[0];if(profile)z.file('ICC/'+profile.name,await profile.arrayBuffer());z.file('Druckauftrag.json',JSON.stringify({name:last.name,dpi:num('dpi'),widthMM:num('filmW'),heightMM:num('filmH'),copies:l.n,mirror:ck('mirror'),whiteDensity:num('density'),chokePx:num('choke'),knockoutDark:ck('knock'),knockoutLight:ck('knockWhite'),icc:profile?.name||null,iccApplied:false},null,2));return z.generateAsync({type:'blob'});}$('export').onclick=async()=>{try{say('Druckpaket wird berechnet …');let b=await pack(),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='DTF-'+last.name.replace(/\.[^.]+$/,'')+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);say('Druckpaket erstellt.');}catch(e){say(e.message)}};
 $('hot').onclick=async()=>{try{if(!window.showDirectoryPicker)throw Error('Hotfolder benötigt Chrome oder Edge am PC.');let input=await showDirectoryPicker({id:'dtf-input'}),output=await showDirectoryPicker({id:'dtf-output',mode:'readwrite'}),seen=new Set();clearInterval(timer);async function scan(){if(busy)return;busy=true;try{for await(let [name,h] of input.entries()){if(h.kind!=='file'||! /\.(pdf|png|jpe?g|tiff?)$/i.test(name))continue;let f=await h.getFile(),key=name+':'+f.lastModified+':'+f.size;if(seen.has(key))continue;await load(f);let b=await pack(),dest=await output.getFileHandle(name+'.dtf.zip',{create:true}),writer=await dest.createWritable();await writer.write(b);await writer.close();seen.add(key);say('Hotfolder verarbeitet: '+name);}}catch(e){say(e.message)}finally{busy=false}}timer=setInterval(scan,5000);scan();}catch(e){say(e.message)}};$('stop').onclick=()=>{clearInterval(timer);say('Hotfolder gestoppt.');};if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+let segmenterPromise;
+async function automaticCutout(){
+ if(!art){say('Bitte zuerst eine Grafik laden.');return;}
+ const target=art, buttons=['autoCut','remove','undo','erase','pick','export'].map($);
+ if($('remove').disabled||$('autoCut').disabled)return;
+ buttons.forEach(b=>b.disabled=true);tool='';
+ let input, matte;
+ try{
+ say('Motiverkennung wird geladen. Beim ersten Start ist ein Modelldownload nötig.');
+ if(!segmenterPromise)segmenterPromise=(async()=>{const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');env.allowLocalModels=false;env.backends.onnx.wasm.numThreads=1;return pipeline('background-removal','onnx-community/BiRefNet_lite-ONNX',{device:'wasm',dtype:'fp32',progress_callback:p=>{if(p.status==='progress'&&Number.isFinite(p.progress))say('Modell wird geladen: '+Math.round(p.progress)+' %');}});})();
+ const segmenter=await segmenterPromise; if(art!==target)return;
+ say('Motiv wird erkannt …');
+ const scale=Math.min(1,1024/Math.max(target.width,target.height));
+ input=canvas(Math.max(1,Math.round(target.width*scale)),Math.max(1,Math.round(target.height*scale)));
+ ctx(input).drawImage(target,0,0,input.width,input.height);
+ const url=URL.createObjectURL(await blob(input));let result;
+ try{[result]=await segmenter(url);}finally{URL.revokeObjectURL(url);}
+ if(art!==target)return;
+ if(!result||result.channels!==4)throw Error('Keine gültige Transparenzmaske erhalten.');
+ matte=canvas(result.width,result.height);const mg=ctx(matte),pixels=mg.createImageData(result.width,result.height);
+ let max=0;for(let i=0;i<pixels.data.length;i+=4){let a=result.data[i+3];max=Math.max(max,a);pixels.data[i+3]=a;}
+ if(max<16)throw Error('Kein eindeutiges Motiv erkannt. Bitte Farbfreistellung verwenden.');
+ mg.putImageData(pixels,0,0);
+ const g=ctx(target);g.save();try{g.globalCompositeOperation='destination-in';g.drawImage(matte,0,0,target.width,target.height);}finally{g.restore();}
+ mode='art';render();say('Motiv freigestellt. Originalauflösung erhalten. Mit Radierer oder Farbfreistellung nacharbeiten.');
+ }catch(e){segmenterPromise=null;say('Automatische Freistellung nicht verfügbar: '+e.message+'. Farbfreistellung bleibt nutzbar.');}
+ finally{if(input){input.width=1;input.height=1;}if(matte){matte.width=1;matte.height=1;}buttons.forEach(b=>b.disabled=false);}
+}
+$('autoCut').onclick=automaticCutout;
