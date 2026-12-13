@@ -91,3 +91,18 @@ const miniModes={artView:'art',layoutView:'layout',whiteView:'white',proofView:'
 function syncMiniNav(){for(const b of miniNavButtons){const target=$(b.dataset.previewTarget);b.disabled=!target||target.disabled;if(miniModes[b.dataset.previewTarget])b.setAttribute('aria-pressed',String(mode===miniModes[b.dataset.previewTarget]));}}
 for(const b of miniNavButtons){const target=$(b.dataset.previewTarget);if(!target)continue;b.addEventListener('click',()=>{if(!target.disabled)target.click();syncMiniNav();});new MutationObserver(syncMiniNav).observe(target,{attributes:true,attributeFilter:['disabled','aria-pressed']});target.addEventListener('click',()=>queueMicrotask(syncMiniNav));}
 syncMiniNav();
+
+// Local raster tools modeled on PhotoCraft adjustments; no upstream WASM dependency.
+function rasterMap(src,fn){const c=canvas(src.width,src.height),g=ctx(c);g.drawImage(src,0,0);for(let y=0;y<c.height;y+=128){const d=g.getImageData(0,y,c.width,Math.min(128,c.height-y));for(let i=0;i<d.data.length;i+=4){if(d.data[i+3])fn(d.data,i);}g.putImageData(d,0,y);}return c;}
+function levelsMap(src,black,white,gamma){if(!(white>black&&gamma>0))throw Error('Weißpunkt muss über Schwarzpunkt liegen; Gamma muss positiv sein.');const lut=Uint8ClampedArray.from({length:256},(_,i)=>255*Math.pow(Math.max(0,Math.min(1,(i-black)/(white-black))),1/gamma));return rasterMap(src,(d,i)=>{for(let k=0;k<3;k++)d[i+k]=lut[d[i+k]];});}
+const clampValue=(id,lo,hi)=>Math.max(lo,Math.min(hi,Number($(id).value)||0));
+$('applyLevels').onclick=()=>editApply(src=>levelsMap(src,clampValue('levBlack',0,254),clampValue('levWhite',1,255),clampValue('levGamma',.1,5)));
+$('autoLevels').onclick=()=>editApply(src=>{let hist=new Float64Array(256),n=0,g=ctx(src);for(let y=0;y<src.height;y+=128){let d=g.getImageData(0,y,src.width,Math.min(128,src.height-y)).data;for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;for(let k=0;k<3;k++){hist[d[i+k]]++;n++;}}}if(!n)return null;let lo=0,hi=255,a=0,b=0;while(lo<255&&a+hist[lo]<n*.005)a+=hist[lo++];while(hi>0&&b+hist[hi]<n*.005)b+=hist[hi--];if(hi<=lo)return null;return levelsMap(src,lo,hi,1);});
+$('applyExposure').onclick=()=>editApply(src=>{const f=2**clampValue('exposureEV',-3,3);return rasterMap(src,(d,i)=>{for(let k=0;k<3;k++)d[i+k]*=f;});});
+$('applyPoster').onclick=()=>editApply(src=>{let n=Math.round(clampValue('posterCount',2,32))-1;return rasterMap(src,(d,i)=>{for(let k=0;k<3;k++)d[i+k]=Math.round(d[i+k]*n/255)*255/n;});});
+const luminance=(d,i)=>.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];
+$('applyThreshold').onclick=()=>editApply(src=>rasterMap(src,(d,i)=>{const v=luminance(d,i)>=clampValue('thresholdBW',0,255)?255:0;d[i]=d[i+1]=d[i+2]=v;}));
+$('applyGray').onclick=()=>editApply(src=>rasterMap(src,(d,i)=>{const v=luminance(d,i);d[i]=d[i+1]=d[i+2]=v;}));
+$('applySepia').onclick=()=>editApply(src=>rasterMap(src,(d,i)=>{const r=d[i],g=d[i+1],b=d[i+2];d[i]=.393*r+.769*g+.189*b;d[i+1]=.349*r+.686*g+.168*b;d[i+2]=.272*r+.534*g+.131*b;}));
+$('flipVertical').onclick=()=>editApply(src=>{let c=canvas(src.width,src.height),g=ctx(c);g.translate(0,c.height);g.scale(1,-1);g.drawImage(src,0,0);return c;},true);
+$('rotate180').onclick=()=>editApply(src=>{let c=canvas(src.width,src.height),g=ctx(c);g.translate(c.width,c.height);g.rotate(Math.PI);g.drawImage(src,0,0);return c;},true);
