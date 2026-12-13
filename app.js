@@ -98,3 +98,7 @@ $('applyGray').onclick=()=>editApply(src=>rasterMap(src,(d,i)=>{const v=luminanc
 $('applySepia').onclick=()=>editApply(src=>rasterMap(src,(d,i)=>{const r=d[i],g=d[i+1],b=d[i+2];d[i]=.393*r+.769*g+.189*b;d[i+1]=.349*r+.686*g+.168*b;d[i+2]=.272*r+.534*g+.131*b;}));
 $('flipVertical').onclick=()=>editApply(src=>{let c=canvas(src.width,src.height),g=ctx(c);g.translate(0,c.height);g.scale(1,-1);g.drawImage(src,0,0);return c;},true);
 $('rotate180').onclick=()=>editApply(src=>{let c=canvas(src.width,src.height),g=ctx(c);g.translate(c.width,c.height);g.rotate(Math.PI);g.drawImage(src,0,0);return c;},true);
+
+// Keep view tabs synchronized after automatic edits and view changes.
+document.addEventListener('click',()=>queueMicrotask(syncMiniNav));
+new MutationObserver(()=>syncMiniNav()).observe($('status'),{childList:true,subtree:true,characterData:true});
