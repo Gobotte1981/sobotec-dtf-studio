@@ -75,3 +75,9 @@ zoomStage.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))retur
 function endZoomPointer(e){if(!pointers.has(e.pointerId))return;if(e.type==='pointerup'&&pointers.size===1&&drag?.draw&&!drag.started&&!gesture)point(e);pointers.delete(e.pointerId);if(!pointers.size){gesture=null;drag=null;}else{drag=null;if(pointers.size===2)gesture=pinchState();}}
 for(const type of ['pointerup','pointercancel','lostpointercapture'])zoomStage.addEventListener(type,endZoomPointer);
 if('ResizeObserver'in window)new ResizeObserver(syncZoom).observe(zoomStage);else window.addEventListener('resize',syncZoom);syncZoom();
+
+// Visible shortcuts to the existing cutout tools in the central preview.
+const previewRemove=$('previewRemove'),previewAutoCut=$('previewAutoCut'),previewCutStatus=$('previewCutStatus');
+async function previewCut(auto){if(!art){previewCutStatus.textContent='Bitte zuerst eine Grafik laden.';return;}if($('remove').disabled||$('autoCut').disabled)return;mode='art';resetZoom();render();previewRemove.disabled=previewAutoCut.disabled=true;previewCutStatus.textContent='Freistellung läuft …';try{if(auto){await automaticCutout();}else{await remove();}previewCutStatus.textContent=$('status').textContent;}catch(e){previewCutStatus.textContent=e.message;}finally{previewRemove.disabled=previewAutoCut.disabled=false;}}
+previewRemove.onclick=()=>previewCut(false);previewAutoCut.onclick=()=>previewCut(true);
+const previewCutObserver=new MutationObserver(()=>{previewRemove.disabled=previewAutoCut.disabled=$('remove').disabled||$('autoCut').disabled;previewCutStatus.textContent=$('cutStatus').textContent||$('status').textContent;});for(const id of ['remove','autoCut'])previewCutObserver.observe($(id),{attributes:true,attributeFilter:['disabled']});previewCutObserver.observe($('cutStatus'),{childList:true,characterData:true,subtree:true});
