@@ -84,3 +84,10 @@ $('editRotate').onclick=()=>editApply(src=>{let c=canvas(src.height,src.width),g
 $('editTrim').onclick=()=>editApply(src=>{let g=ctx(src),l=src.width,t=src.height,r=-1,b=-1;for(let y=0;y<src.height;y+=128){let rows=Math.min(128,src.height-y),d=g.getImageData(0,y,src.width,rows).data;for(let yy=0;yy<rows;yy++)for(let x=0;x<src.width;x++)if(d[(yy*src.width+x)*4+3]){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y+yy);b=Math.max(b,y+yy);}}if(r<l||l===0&&t===0&&r===src.width-1&&b===src.height-1)return null;let c=canvas(r-l+1,b-t+1);ctx(c).drawImage(src,l,t,c.width,c.height,0,0,c.width,c.height);return c;},true);
 $('editInvert').onclick=()=>editApply(src=>{let c=canvas(src.width,src.height),g=ctx(c);g.drawImage(src,0,0);for(let y=0;y<c.height;y+=128){let d=g.getImageData(0,y,c.width,Math.min(128,c.height-y));for(let i=0;i<d.data.length;i+=4)if(d.data[i+3])for(let k=0;k<3;k++)d.data[i+k]=255-d.data[i+k];g.putImageData(d,0,y);}return c;});
 $('editUndo').onclick=()=>{if(!editHistory||$('remove').disabled||$('autoCut').disabled)return;art.width=1;art.height=1;art=editHistory;editHistory=null;geometryEdited=editPreviousGeometry;mode='art';resetZoom();render();editMessage('Letzte Menüänderung rückgängig.');};
+
+// Compact header shortcuts delegate to the original controls.
+const miniNavButtons=[...document.querySelectorAll('[data-preview-target]')];
+const miniModes={artView:'art',layoutView:'layout',whiteView:'white',proofView:'proof'};
+function syncMiniNav(){for(const b of miniNavButtons){const target=$(b.dataset.previewTarget);b.disabled=!target||target.disabled;if(miniModes[b.dataset.previewTarget])b.setAttribute('aria-pressed',String(mode===miniModes[b.dataset.previewTarget]));}}
+for(const b of miniNavButtons){const target=$(b.dataset.previewTarget);if(!target)continue;b.addEventListener('click',()=>{if(!target.disabled)target.click();syncMiniNav();});new MutationObserver(syncMiniNav).observe(target,{attributes:true,attributeFilter:['disabled','aria-pressed']});target.addEventListener('click',()=>queueMicrotask(syncMiniNav));}
+syncMiniNav();
